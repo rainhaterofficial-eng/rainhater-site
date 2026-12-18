@@ -6,7 +6,7 @@ The website for rainhater. It's a plain static site: just HTML, CSS, a little Ja
 - `index.html`, `coaching.html`, `merch.html`, `about.html`, `contact.html`: the five pages
 - `assets/css/style.css`: all the colors, fonts and layout (colors are at the top)
 - `assets/js/main.js`: small extras (phone menu, header glass on scroll, fade-ins)
-- `assets/img/`: images (the `.svg` files are placeholders to swap for real photos)
+- `assets/img/`: images. `scene.jpg`/`scene.webp` is the sky + glass skyscraper, painted by `deploy/make-scene.py`
 - `assets/img/og.jpg`: the preview picture shown when the site is shared in a text or on social media
 - `CONTENT-NEEDED.md`: the list of placeholders still waiting on real content
 
