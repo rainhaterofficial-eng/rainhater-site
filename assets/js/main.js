@@ -22,7 +22,7 @@
     root.classList.toggle('menu-open', open);
     if (btn) {
       btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      btn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+      
     }
   }
   if (btn) btn.addEventListener('click', function () { setMenu(!root.classList.contains('menu-open')); });
@@ -41,6 +41,27 @@
     }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
     els.forEach(function (el) { io.observe(el); });
   }
+
+  // The world follows your mouse a little
+  var scenes = document.querySelectorAll('.scene');
+  if (scenes.length && window.matchMedia('(pointer: fine)').matches && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    window.addEventListener('pointermove', function (e) {
+      var mx = (e.clientX / window.innerWidth - .5) * 2, my = (e.clientY / window.innerHeight - .5) * 2;
+      scenes.forEach(function (s) { s.style.setProperty('--mx', mx.toFixed(3)); s.style.setProperty('--my', my.toFixed(3)); });
+    }, { passive: true });
+  }
+
+  // Live readouts: visitor's local time, years making music
+  var clock = document.querySelectorAll('[data-clock]');
+  function tick() {
+    var d = new Date();
+    var t = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0');
+    clock.forEach(function (el) { el.textContent = t; });
+  }
+  if (clock.length) { tick(); setInterval(tick, 1000); }
+  document.querySelectorAll('[data-years]').forEach(function (el) {
+    el.textContent = new Date().getFullYear() - parseInt(el.getAttribute('data-years'), 10);
+  });
 
   // Footer year
   var y = document.getElementById('year');
