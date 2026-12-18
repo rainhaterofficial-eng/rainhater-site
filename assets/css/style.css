@@ -285,3 +285,10 @@ a:focus-visible, button:focus-visible { outline: 1px solid #fff; outline-offset:
 .steps h3 { font-size: clamp(16px, 1.6vw, 21px); }
 .socials-grid .name { font-size: clamp(15px, 1.5vw, 20px); }
 @media (max-width: 860px) { .nav a { font-size: clamp(24px, 7vw, 40px); } }
+
+/* Size the giant words to their box (not the window, which includes the scrollbar) */
+.hero .wrap, .site-footer { container-type: inline-size; }
+@supports (width: 1cqw) {
+  .wordmark { font-size: min(calc(100cqw / 7.9), 210px); }
+  .footer-giant { font-size: calc((100cqw - 24px) / 7.9); }
+}

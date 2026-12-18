@@ -1,4 +1,4 @@
-# Paints assets/img/scene.jpg + scene.webp: a small ray tracer for the sideways glass skyscraper world.
+# Paints assets/img/scene.jpg + scene.webp: a small ray tracer. View: standing on the face of a glass skyscraper, looking straight up it into the clouds.
 # Run: python3 deploy/make-scene.py assets/img/scene.jpg 2560 1600 1.25   (needs numpy + Pillow, ~1 min)
 import numpy as np, sys, time
 from PIL import Image
@@ -25,73 +25,66 @@ def fbm(u,v,oct,seed=0,fw=None):
     return s/norm
 
 FOV=np.radians(58); PA=FOV/RH
-SUN=np.array([-.04,.045,1.0],np.float32); SUN/=np.linalg.norm(SUN)
-C_ZEN=col('#050607'); C_MID=col('#1c2026'); C_HZ=col('#aeb3b9'); C_NAD=col('#08090b')
+SUN=np.array([.10,.16,1.0],np.float32); SUN/=np.linalg.norm(SUN)
+C_ZEN=col('#20242a'); C_MID=col('#3a4048'); C_HZ=col('#b9bec4'); C_NAD=col('#08090b')
 
-def cloud_layer(d, y_plane, above, scale, seed, cover_t):
-    # d: (...,3) dirs. returns (color, alpha)
-    dy=d[...,1]
-    ok=(dy>1e-3) if above else (dy<-1e-3)
-    t=np.where(ok, y_plane/np.where(ok,dy,1), 0)
-    px=d[...,0]*t; pz=d[...,2]*t
-    fw=t*PA/np.maximum(np.abs(dy),1e-3)/scale
-    u=px/scale; v=pz/scale
-    wu=fbm(u*.45,v*.45,3,seed+20,fw*.45)-.5; wv=fbm(u*.45+3,v*.45+9,3,seed+30,fw*.45)-.5
-    u=u+wu*1.1; v=v+wv*1.1
+def clouds(d, alt, scale, seed, ct):
+    up=d[...,2]
+    ok=up>1e-3
+    t=np.where(ok, alt/np.where(ok,up,1), 0)
+    px=d[...,0]*t; py=d[...,1]*t
+    fw=t*PA/np.maximum(up,1e-3)/scale
+    u=px/scale+3.3; v=py/scale+1.7
+    wu=fbm(u*.5,v*.5,3,seed+20,fw*.5)-.5; wv=fbm(u*.5+3,v*.5+9,3,seed+30,fw*.5)-.5
+    u=u+wu*1.0; v=v+wv*1.0
     dens=fbm(u,v,7,seed,fw)
-    cover=sstep(cover_t,cover_t+.16,dens)
-    # light march toward the sun projected onto plane
-    sx,sz=SUN[0],SUN[2]
+    cover=sstep(ct,ct+.18,dens)
+    # light: sun direction projected on the cloud plane
+    sx,sy=SUN[0],SUN[1]; n=np.hypot(sx,sy)+1e-6
     acc=np.zeros_like(dens)
     for k in range(1,5):
-        acc+=np.clip(fbm(u+sx*.06*k,v+sz*.06*k,5,seed,fw)-cover_t+.04,0,None)
-    light=np.exp(-acc*(1.3 if above else .7))
-    dist=np.clip(np.abs(dy),0,1)
-    if above:
-        dark=col('#15181d'); lit=col('#eef0f2')
-    else:
-        dark=col('#262a31'); lit=col('#e9ebee')
-    # backlit: brighter toward sun
+        acc+=np.clip(fbm(u+sx/n*.05*k,v+sy/n*.05*k,5,seed,fw)-ct+.04,0,None)
+    light=np.exp(-acc*1.1)
     sd=np.clip((d*SUN).sum(-1),0,1)
-    glow=sd**8
-    c=lerp(dark,lit,np.clip(light*.85+glow*.35,0,1)[...,None])
-    # silver lining on thin edges toward the sun
+    glow=sd**10
+    c=lerp(col('#5d636b'),col('#f6f7f8'),np.clip(light*.8+glow*.4,0,1)[...,None])
     edge=(1-cover)*cover*4
-    c=c+edge[...,None]*glow[...,None]*.5
-    fade=np.exp(-t/ (scale*14))
-    a=cover*fade*ok
-    return c,a
+    c=c+(edge*glow*.6)[...,None]
+    return c, cover*ok
 
 def sky(d):
-    dy=d[...,1]
-    up=np.clip(dy,0,1); dn=np.clip(-dy,0,1)
-    base=np.where(dy[...,None]>=0, lerp(C_HZ,C_MID,(up**.35)[...,None]), lerp(C_HZ,C_NAD,(dn**.3)[...,None]))
-    base=np.where(dy[...,None]>=0, lerp(base,C_ZEN,(sstep(.25,1,up)**.8)[...,None]), base)
+    up=d[...,2]
+    e=np.clip(up,0,1)
+    # looking up: zenith deep graphite, toward the (unseen) horizon brighter
+    base=lerp(C_HZ,C_MID,(sstep(0,.55,e)**.8)[...,None])
+    base=lerp(base,C_ZEN,(sstep(.55,1,e)**1.2)[...,None])
+    base=np.where(up[...,None]<0, C_NAD, base)
     sd=np.clip((d*SUN).sum(-1),0,1)
-    base=base+col('#ffffff')*(sd**400*.55+sd**40*.18+sd**6*.06)[...,None]
-    c1,a1=cloud_layer(d, 140.0, True, 190.0, 0, .47)
-    c2,a2=cloud_layer(d, -110.0, False, 170.0, 3, .40)
-    hz1=np.exp(-np.abs(dy)*14)[...,None]   # mist near horizon
-    c1=lerp(c1,base,hz1*.7); c2=lerp(c2,base,hz1*.75)
-    out=lerp(base,c1,a1[...,None]); out=lerp(out,c2,a2[...,None])
+    base=base+col('#ffffff')*(sd**600*.9+sd**60*.25+sd**8*.08)[...,None]
+    c1,a1=clouds(d, 2200.0, 520.0, 0, .45)
+    c2,a2=clouds(d, 5200.0, 1300.0, 5, .5)   # higher, thinner layer
+    out=lerp(base,c2,(a2*.6)[...,None]); out=lerp(out,c1,a1[...,None])
     return out
 
 # towers: (min xyz, max xyz, long axis, floor h, mullion w, seed)
 INF=1e5
 B=[
- ((-8,-16,-30),(8,0,INF),2),             # the one we stand on (sideways)
- ((20,-38,30),(36,-22,INF),2),           # lower right, sideways
- ((-52,-14,70),(-34,4,INF),2),           # left, sideways
- ((-14,26,120),(8,44,INF),2),            # hanging above, sideways
- ((44,14,240),(62,32,INF),2),            # high right far
- ((-400,-80,700),(400,-62,718),0),       # crossing far below
- ((110,-400,520),(132,400,542),1),       # upright far right
- ((-210,-400,380),(-186,400,404),1),     # upright far left
- ((-90,-400,1100),(-70,400,1120),1),     # upright very far
+ ((-8,-16,-300),(8,0,INF),2),            # the tower we stand on
+ ((20,-30,-300),(38,-12,420),2),         # right
+ ((-48,-22,-300),(-28,-2,300),2),        # left
+ ((-16,30,-300),(10,52,640),2),          # across the street (overhead)
+ ((30,24,-300),(52,46,260),2),           # overhead right
+ ((-70,18,-300),(-46,40,520),2),         # overhead left
+ ((60,-40,-300),(84,-16,900),2),         # far right
+ ((-110,-30,-300),(-84,-6,380),2),       # far left
+ ((-30,70,-300),(-6,94,1100),2),         # far overhead
+ ((44,80,-300),(70,104,700),2),
+ ((110,40,-300),(136,66,1400),2),
+ ((-150,50,-300),(-124,76,800),2),
 ]
 BOXMIN=np.array([b[0] for b in B],np.float32); BOXMAX=np.array([b[1] for b in B],np.float32)
 CAM=np.array([2.8,3.2,0],np.float32)
-pitch=np.radians(-7)
+pitch=np.radians(-9)
 
 def render_rows(r0,r1):
     ys=(np.arange(r0,r1,dtype=np.float32)+.5); xs=np.arange(RW,dtype=np.float32)+.5
@@ -163,7 +156,7 @@ def render_rows(r0,r1):
         spc=lerp(col('#0e1013'),refl*.35,F[...,None]*.6)
         c=lerp(glass,spc,spand[...,None]); c=lerp(c,frame,mull[...,None])
         # fog toward the sky behind
-        fog=(1-np.exp(-best/1400.0))**1.3
+        fog=(1-np.exp(-best/2600.0))**1.2
         fog=np.where(m,fog,0)[...,None]
         c=lerp(c,skyc,fog)
         # silver rim along the edges of the tower we stand on

@@ -63,6 +63,19 @@
     el.textContent = new Date().getFullYear() - parseInt(el.getAttribute('data-years'), 10);
   });
 
+  // Safety net: shrink a giant word until it fits its box
+  function fit() {
+    document.querySelectorAll('.wordmark, .footer-giant').forEach(function (el) {
+      el.style.fontSize = '';
+      var box = el.parentElement.clientWidth, guard = 0;
+      while (el.scrollWidth > el.clientWidth + 1 && guard++ < 40) {
+        el.style.fontSize = (parseFloat(getComputedStyle(el).fontSize) * .97) + 'px';
+      }
+    });
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit); else fit();
+  window.addEventListener('resize', fit);
+
   // Footer year
   var y = document.getElementById('year');
   if (y) y.textContent = new Date().getFullYear();
